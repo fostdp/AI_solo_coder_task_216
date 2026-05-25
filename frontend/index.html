@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智能停车场 - 车位预约系统</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>🅿️ 智能停车场</h1>
+      <p class="subtitle">车位锁联动预约系统</p>
+    </header>
+
+    <main class="main">
+      <div class="user-section">
+        <div class="user-info">
+          <span class="user-label">用户ID:</span>
+          <input type="text" id="userId" value="USER_001" class="user-input">
+        </div>
+      </div>
+
+      <div class="tab-container">
+        <button class="tab-btn active" data-tab="parking">🚗 车位地图</button>
+        <button class="tab-btn" data-tab="longterm">🏠 常租管理</button>
+        <button class="tab-btn" data-tab="shared">🤝 共享车位</button>
+        <button class="tab-btn" data-tab="trajectory">📊 轨迹查询</button>
+        <button class="tab-btn" data-tab="photos">📷 照片记录</button>
+      </div>
+
+      <div id="parking-tab" class="tab-content active">
+        <section class="stats-section">
+          <div class="stat-card">
+            <div class="stat-number" id="availableCount">0</div>
+            <div class="stat-label">空闲车位</div>
+          </div>
+          <div class="stat-card reserved">
+            <div class="stat-number" id="reservedCount">0</div>
+            <div class="stat-label">已预约</div>
+          </div>
+          <div class="stat-card occupied">
+            <div class="stat-number" id="occupiedCount">0</div>
+            <div class="stat-label">已占用</div>
+          </div>
+        </section>
+
+        <section class="map-section">
+          <h2>车位地图</h2>
+          <div class="parking-map" id="parkingMap">
+          </div>
+          <div class="legend">
+            <div class="legend-item">
+              <span class="legend-color available"></span>
+              <span>空闲</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-color reserved"></span>
+              <span>已预约</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-color occupied"></span>
+              <span>已占用</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-color long-term"></span>
+              <span>常租</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-color shared"></span>
+              <span>共享</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="action-section" id="actionSection" style="display: none;">
+          <div class="action-card" id="reservationCard" style="display: none;">
+            <h3>预约车位</h3>
+            <p class="selected-spot">车位: <span id="reserveSpotId"></span></p>
+            <div class="form-group">
+              <label>预约时长(分钟):</label>
+              <input type="number" id="reserveDuration" value="60" min="15" max="180" step="15">
+            </div>
+            <div class="form-group">
+              <label>车牌号码(选填):</label>
+              <input type="text" id="plateNumber" placeholder="例如：京A12345">
+            </div>
+            <div class="button-group">
+              <button class="btn btn-primary" id="confirmReserve">确认预约</button>
+              <button class="btn btn-secondary" id="cancelReserve">取消</button>
+            </div>
+          </div>
+
+          <div class="action-card" id="qrCard" style="display: none;">
+            <h3>扫码降锁</h3>
+            <p class="selected-spot">车位: <span id="qrSpotId"></span></p>
+            <div class="qr-display" id="qrDisplay">
+              <div class="qr-placeholder">📱 模拟二维码</div>
+              <p class="qr-code-text" id="qrCodeText"></p>
+            </div>
+            <button class="btn btn-success" id="simulateScan">模拟扫码(降锁)</button>
+            <div class="button-group" style="margin-top: 15px;">
+              <button class="btn btn-secondary" id="closeQR">关闭</button>
+            </div>
+          </div>
+
+          <div class="action-card" id="occupiedCard" style="display: none;">
+            <h3>车位使用中</h3>
+            <p class="selected-spot">车位: <span id="occupiedSpotId"></span></p>
+            <div class="order-info">
+              <p><strong>订单ID:</strong> <span id="orderId">-</span></p>
+              <p><strong>车牌:</strong> <span class="plate-number" id="orderPlate">-</span></p>
+              <p><strong>开始时间:</strong> <span id="startTime">-</span></p>
+              <p><strong>已用时间:</strong> <span id="elapsedTime">0分钟</span></p>
+              <p><strong>当前费用:</strong> ¥<span id="currentAmount">0.00</span></p>
+            </div>
+            <button class="btn btn-warning" id="simulateDeparture">模拟驶离(升锁)</button>
+          </div>
+
+          <div class="action-card" id="receiptCard" style="display: none;">
+            <h3>✅ 支付完成</h3>
+            <div class="receipt-info">
+              <p><strong>车位:</strong> <span id="receiptSpotId">-</span></p>
+              <p><strong>车牌:</strong> <span class="plate-number" id="receiptPlate">-</span></p>
+              <p><strong>开始时间:</strong> <span id="receiptStartTime">-</span></p>
+              <p><strong>结束时间:</strong> <span id="receiptEndTime">-</span></p>
+              <p><strong>停车时长:</strong> <span id="receiptDuration">-</span></p>
+              <p class="total-amount"><strong>总费用:</strong> ¥<span id="receiptAmount">0.00</span></p>
+            </div>
+            <button class="btn btn-primary" id="closeReceipt">关闭</button>
+          </div>
+        </section>
+
+        <section class="history-section">
+          <h2>📋 订单记录</h2>
+          <div class="order-list" id="orderList">
+            <p class="empty-message">暂无订单记录</p>
+          </div>
+        </section>
+      </div>
+
+      <div id="longterm-tab" class="tab-content">
+        <div class="card">
+          <h3>🏠 常租车位管理</h3>
+          <p class="card-subtitle">常租车位支持按月/按季租赁，到期自动续费</p>
+          
+          <div id="longtermContracts">
+            <p class="empty-message">暂无常租合同</p>
+          </div>
+
+          <div class="mt-20">
+            <h4>🆕 租赁新车位</h4>
+            <div class="form-group">
+              <label>选择车位 (A1-1 或 A1-2):</label>
+              <select id="longtermSpot">
+                <option value="A1-1">A1-1</option>
+                <option value="A1-2">A1-2</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>租赁周期:</label>
+              <select id="longtermPeriod">
+                <option value="monthly">按月 (¥300/月)</option>
+                <option value="quarterly">按季 (¥800/季，优惠¥100)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>
+                <input type="checkbox" id="autoRenewal" checked>
+                到期自动续费
+              </label>
+            </div>
+            <button class="btn btn-primary btn-block" id="createLongterm">立即租赁</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="shared-tab" class="tab-content">
+        <div class="card">
+          <h3>🤝 共享车位管理</h3>
+          <p class="card-subtitle">私人车位闲时出租，收益分成 (车主80%，平台20%)</p>
+          
+          <div id="sharedConfigs">
+            <p class="empty-message">暂无共享车位配置</p>
+          </div>
+
+          <div class="mt-20">
+            <h4>➕ 配置共享车位 (A3-4 或 A3-5)</h4>
+            <div class="form-group">
+              <label>选择车位:</label>
+              <select id="sharedSpot">
+                <option value="A3-4">A3-4</option>
+                <option value="A3-5">A3-5</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label>共享开始时间:</label>
+                <input type="time" id="shareStartTime" value="09:00">
+              </div>
+              <div class="form-group">
+                <label>共享结束时间:</label>
+                <input type="time" id="shareEndTime" value="18:00">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>自定义费率 (元/分钟，默认0.10):</label>
+              <input type="number" id="shareRate" value="0.15" step="0.01" min="0.05" max="0.5">
+            </div>
+            <button class="btn btn-primary btn-block" id="registerShared">配置共享</button>
+          </div>
+
+          <div class="mt-20" id="sharedEarnings" style="display: none;">
+            <h4>💰 收益统计</h4>
+            <div id="earningsSummary"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="trajectory-tab" class="tab-content">
+        <div class="card">
+          <h3>📊 停车轨迹查询</h3>
+          <p class="card-subtitle">查看您的停车历史记录</p>
+          
+          <div class="tabs-horizontal">
+            <button class="tab-horizontal active" data-subtab="traj-sessions">停车会话</button>
+            <button class="tab-horizontal" data-subtab="traj-current">当前停车</button>
+            <button class="tab-horizontal" data-subtab="traj-list">详细轨迹</button>
+          </div>
+
+          <div id="traj-sessions-content" class="subtab-content">
+            <div id="sessionsList">
+              <p class="empty-message">暂无停车会话记录</p>
+            </div>
+          </div>
+
+          <div id="traj-current-content" class="subtab-content" style="display: none;">
+            <div id="currentParking">
+              <p class="empty-message">当前没有进行中的停车</p>
+            </div>
+          </div>
+
+          <div id="traj-list-content" class="subtab-content" style="display: none;">
+            <div class="trajectory-list" id="trajectoryList">
+              <p class="empty-message">暂无轨迹记录</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="photos-tab" class="tab-content">
+        <div class="card">
+          <h3>📷 进出场照片记录</h3>
+          <p class="card-subtitle">车牌识别抓拍照片</p>
+          
+          <div class="form-group">
+            <label>查询车位:</label>
+            <input type="text" id="photoSpotQuery" placeholder="输入车位号，如：A1-1">
+          </div>
+          <button class="btn btn-info btn-block" id="queryPhotos">查询照片</button>
+
+          <div class="mt-20" id="photosResult">
+            <p class="empty-message">请输入车位号查询</p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
